@@ -1,0 +1,378 @@
+--- FILE: README.md
+# Course Explorer — Single-file Web App + JSON
+
+This repo contains a simple, modern single-page application that fetches course data from a JSON file and provides sorting, filtering, pagination, and a sign-up form with validation.
+
+Files included:
+- `index.html` — the full app (HTML + CSS + JS). Drop this into a repo root for GitHub Pages.
+- `courses.json` — the API-like data file with 6 records.
+
+How to run entirely online (no downloads required):
+1. Create a new GitHub repository.
+2. Add `index.html` and `courses.json` to the repo (use the web UI to create new files and paste contents).
+3. In the repo Settings → Pages, select the `main` branch and root folder, then save. GitHub Pages will publish the site at `https://<your-username>.github.io/<repo-name>/` (may take a minute).
+4. Open the published URL; the app will fetch `courses.json` from the same repo.
+
+To download the final code file: use the GitHub web UI's **Code → Download ZIP**.
+
+--- FILE: courses.json
+[
+  {
+    "courseId": "C101",
+    "title": "Introduction to Web Development",
+    "instructor": "John Doe",
+    "duration": "10 hours",
+    "rating": 4.5,
+    "category": "Web Development",
+    "price": "$50",
+    "enrolled": 2500
+  },
+  {
+    "courseId": "C102",
+    "title": "Data Science Basics",
+    "instructor": "Priya Sharma",
+    "duration": "15 hours",
+    "rating": 4.7,
+    "category": "Data Science",
+    "price": "$80",
+    "enrolled": 1800
+  },
+  {
+    "courseId": "C103",
+    "title": "UI/UX Design Fundamentals",
+    "instructor": "Miguel Alvarez",
+    "duration": "8 hours",
+    "rating": 4.3,
+    "category": "Design",
+    "price": "$45",
+    "enrolled": 1200
+  },
+  {
+    "courseId": "C104",
+    "title": "Python Programming — Beginner to Intermediate",
+    "instructor": "Aisha Khan",
+    "duration": "20 hours",
+    "rating": 4.8,
+    "category": "Programming",
+    "price": "$100",
+    "enrolled": 5000
+  },
+  {
+    "courseId": "C105",
+    "title": "Digital Marketing Essentials",
+    "instructor": "Liam O'Connor",
+    "duration": "12 hours",
+    "rating": 4.4,
+    "category": "Marketing",
+    "price": "$60",
+    "enrolled": 900
+  },
+  {
+    "courseId": "C106",
+    "title": "Machine Learning Concepts",
+    "instructor": "Chen Wei",
+    "duration": "18 hours",
+    "rating": 4.6,
+    "category": "Data Science",
+    "price": "$120",
+    "enrolled": 2200
+  }
+]
+
+--- FILE: index.html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Course Explorer</title>
+  <!-- Tailwind via CDN for quick, modern design (no install required) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--glass: rgba(255,255,255,0.7);} body{font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;}
+    /* Small enhancements to make the layout accessible and pleasant */
+    .card { backdrop-filter: blur(6px); background: linear-gradient(180deg, rgba(255,255,255,0.6), rgba(255,255,255,0.55)); }
+    .star { color: #f59e0b; }
+  </style>
+</head>
+<body class="bg-gradient-to-b from-slate-50 to-slate-100 min-h-screen p-6">
+  <div class="max-w-6xl mx-auto">
+    <header class="mb-6 flex items-center justify-between">
+      <h1 class="text-2xl font-semibold">Course Explorer</h1>
+      <div class="text-sm text-slate-600">Interactive demo • Uses fetch + JSON • Ready for GitHub Pages</div>
+    </header>
+
+    <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Left column: Controls + Course List -->
+      <section class="lg:col-span-2">
+        <div class="flex flex-wrap gap-3 items-center mb-4">
+          <input id="searchInput" type="search" placeholder="Search courses or instructor" class="px-3 py-2 border rounded-md w-full sm:w-72 focus:outline-none">
+
+          <select id="categoryFilter" class="px-3 py-2 border rounded-md">
+            <option value="">All Categories</option>
+          </select>
+
+          <select id="sortSelect" class="px-3 py-2 border rounded-md">
+            <option value="rating_desc">Sort: Rating (high → low)</option>
+            <option value="rating_asc">Sort: Rating (low → high)</option>
+            <option value="price_asc">Sort: Price (low → high)</option>
+            <option value="price_desc">Sort: Price (high → low)</option>
+            <option value="enrolled_desc">Sort: Enrolled (high → low)</option>
+          </select>
+
+          <label class="ml-auto text-sm text-slate-600">Per page:
+            <select id="pageSize" class="ml-2 px-2 py-1 border rounded-md">
+              <option>4</option>
+              <option selected>6</option>
+              <option>8</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="courseList" class="space-y-4">
+          <!-- Course cards inserted here by JS -->
+        </div>
+
+        <nav class="mt-4 flex items-center justify-between">
+          <div id="pagination" class="flex gap-2"></div>
+          <div id="resultsInfo" class="text-sm text-slate-600"></div>
+        </nav>
+      </section>
+
+      <!-- Right column: Sign-up form and summary -->
+      <aside class="space-y-4">
+        <div class="card p-4 rounded-2xl shadow">
+          <h2 class="text-lg font-medium mb-2">Sign up for a course</h2>
+          <form id="signupForm" class="space-y-3">
+            <div>
+              <label class="text-sm">Full name</label>
+              <input name="name" required class="w-full px-3 py-2 border rounded-md" />
+            </div>
+            <div>
+              <label class="text-sm">Email</label>
+              <input name="email" type="email" required class="w-full px-3 py-2 border rounded-md" />
+            </div>
+            <div>
+              <label class="text-sm">Select course</label>
+              <select name="courseId" id="courseSelect" required class="w-full px-3 py-2 border rounded-md">
+                <option value="">Choose a course</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-sm">Phone (optional)</label>
+              <input name="phone" pattern="^\\+?[0-9\-\s]{7,15}$" class="w-full px-3 py-2 border rounded-md" placeholder="+91 98765 43210" />
+            </div>
+            <button class="w-full px-4 py-2 rounded-md bg-sky-600 text-white font-medium">Register</button>
+            <p id="formMsg" class="text-sm text-green-600 hidden"></p>
+          </form>
+        </div>
+
+        <div class="card p-4 rounded-2xl shadow">
+          <h3 class="text-md font-medium">Summary</h3>
+          <p id="summaryText" class="text-sm text-slate-700 mt-2">Loading courses...</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="mt-8 text-sm text-slate-500">Built for assignment — uses plain HTML, CSS, and vanilla JavaScript. Place files in a GitHub repo and enable Pages.</footer>
+  </div>
+
+  <script>
+  // === App configuration and state ===
+  const DATA_URL = 'courses.json'; // On GitHub Pages this will be fetched from the repo root
+  const state = { courses: [], filtered: [], page: 1, pageSize: 6 };
+
+  // === Utility helpers ===
+  function parsePrice(p) {
+    // turn "$100" into float 100 for numeric sort
+    if (!p) return 0;
+    return parseFloat(String(p).replace(/[^0-9.-]+/g, '')) || 0;
+  }
+
+  function formatEnrolled(n){ return n.toLocaleString(); }
+
+  // === Fetch data from courses.json ===
+  async function loadCourses(){
+    try{
+      const res = await fetch(DATA_URL, {cache: 'no-store'}); // no-store helpful during development
+      if(!res.ok) throw new Error('Failed to load data');
+      const data = await res.json();
+      state.courses = data;
+      state.filtered = data.slice();
+      populateCategoryFilter();
+      populateCourseSelect();
+      render();
+      updateSummary();
+    } catch(err){
+      document.getElementById('courseList').innerHTML = '<div class="text-red-600">Could not load courses. Make sure courses.json is in the same repo.</div>';
+      console.error(err);
+    }
+  }
+
+  // === Populate filters based on categories found in data ===
+  function populateCategoryFilter(){
+    const cats = Array.from(new Set(state.courses.map(c=>c.category))).sort();
+    const sel = document.getElementById('categoryFilter');
+    cats.forEach(cat => { const opt = document.createElement('option'); opt.value = cat; opt.textContent = cat; sel.appendChild(opt); });
+  }
+
+  // === Fill the right-side "Select course" dropdown ===
+  function populateCourseSelect(){
+    const sel = document.getElementById('courseSelect');
+    state.courses.forEach(c => {
+      const o = document.createElement('option'); o.value = c.courseId; o.textContent = `${c.title} — ${c.instructor}`; sel.appendChild(o);
+    });
+  }
+
+  // === Main render function: applies filters, sorting, pagination, and updates DOM ===
+  function render(){
+    const search = document.getElementById('searchInput').value.trim().toLowerCase();
+    const category = document.getElementById('categoryFilter').value;
+    const sort = document.getElementById('sortSelect').value;
+    state.pageSize = parseInt(document.getElementById('pageSize').value, 10) || 6;
+
+    // Filter
+    let list = state.courses.filter(c => {
+      const inSearch = (c.title + ' ' + c.instructor + ' ' + c.category).toLowerCase().includes(search);
+      const inCategory = category ? c.category === category : true;
+      return inSearch && inCategory;
+    });
+
+    // Sort
+    if(sort === 'rating_desc') list.sort((a,b)=>b.rating - a.rating);
+    else if(sort === 'rating_asc') list.sort((a,b)=>a.rating - b.rating);
+    else if(sort === 'price_asc') list.sort((a,b)=>parsePrice(a.price) - parsePrice(b.price));
+    else if(sort === 'price_desc') list.sort((a,b)=>parsePrice(b.price) - parsePrice(a.price));
+    else if(sort === 'enrolled_desc') list.sort((a,b)=>b.enrolled - a.enrolled);
+
+    state.filtered = list;
+
+    // Pagination
+    const total = list.length;
+    const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+    if(state.page > totalPages) state.page = totalPages;
+    const start = (state.page - 1) * state.pageSize;
+    const pageSlice = list.slice(start, start + state.pageSize);
+
+    // Render course cards
+    const container = document.getElementById('courseList');
+    container.innerHTML = '';
+    if(pageSlice.length === 0){
+      container.innerHTML = '<div class="p-6 bg-white rounded-md shadow text-slate-600">No courses found.</div>';
+    } else {
+      pageSlice.forEach(c => {
+        // create card
+        const card = document.createElement('article');
+        card.className = 'p-4 bg-white rounded-2xl shadow flex items-start gap-4';
+        card.innerHTML = `
+          <div class="flex-1">
+            <div class="flex items-center justify-between">
+              <h3 class="font-medium">${c.title}</h3>
+              <div class="text-sm text-slate-500">${c.duration}</div>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">Instructor: <strong>${c.instructor}</strong></p>
+            <p class="text-sm text-slate-600 mt-1">Category: <span class="px-2 py-0.5 text-xs rounded bg-slate-100">${c.category}</span></p>
+            <div class="mt-3 flex items-center gap-3">
+              <div class="text-sm star">★ ${c.rating.toFixed(1)}</div>
+              <div class="text-sm text-slate-600">${c.price} • ${formatEnrolled(c.enrolled)} enrolled</div>
+            </div>
+          </div>
+          <div class="shrink-0 flex flex-col gap-2">
+            <button class="enrollBtn px-3 py-1 rounded-md border">Enroll</button>
+            <a class="text-xs text-sky-600" href="#" data-id="${c.courseId}">Details</a>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // Render pagination controls
+    const pag = document.getElementById('pagination'); pag.innerHTML = '';
+    const makeBtn = (txt, isDisabled, handler) => {
+      const b = document.createElement('button'); b.textContent = txt; b.disabled = !!isDisabled;
+      b.className = 'px-3 py-1 rounded-md border'; if(isDisabled) b.classList.add('opacity-50');
+      if(handler) b.addEventListener('click', handler);
+      return b;
+    };
+
+    pag.appendChild(makeBtn('Prev', state.page === 1, ()=>{ state.page--; render(); }));
+
+    // Page number buttons (show up to 5 around current)
+    const startPage = Math.max(1, state.page - 2);
+    const endPage = Math.min(totalPages, startPage + 4);
+    for(let p = startPage; p <= endPage; p++){
+      const btn = makeBtn(p, false, ()=>{ state.page = p; render(); });
+      if(p === state.page) { btn.classList.add('bg-sky-600','text-white'); }
+      pag.appendChild(btn);
+    }
+
+    pag.appendChild(makeBtn('Next', state.page === totalPages, ()=>{ state.page++; render(); }));
+
+    // Results info
+    document.getElementById('resultsInfo').textContent = `Showing ${Math.min(total, start+1)}–${Math.min(total, start + state.pageSize)} of ${total} courses`;
+
+    // Wire up enroll buttons to prefill form
+    document.querySelectorAll('.enrollBtn').forEach((btn,i)=>{
+      btn.addEventListener('click', ()=>{
+        const course = pageSlice[i];
+        document.getElementById('courseSelect').value = course.courseId;
+        document.getElementById('signupForm').scrollIntoView({behavior: 'smooth'});
+      });
+    });
+  }
+
+  // === Update summary box with some quick stats ===
+  function updateSummary(){
+    const total = state.courses.length;
+    const avgRating = (state.courses.reduce((s,c)=>s+c.rating,0)/total).toFixed(2);
+    const mostPopCat = Object.entries(state.courses.reduce((acc,c)=>{ acc[c.category]=(acc[c.category]||0)+1; return acc; },{})).sort((a,b)=>b[1]-a[1])[0];
+    const txt = `Total courses: ${total}. Average rating: ${avgRating}. Most common category: ${mostPopCat ? mostPopCat[0] : '—' }.`;
+    document.getElementById('summaryText').textContent = txt;
+  }
+
+  // === Form handling & validation ===
+  document.getElementById('signupForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    const form = ev.target;
+    const data = new FormData(form);
+    // Basic validation beyond HTML attributes
+    const name = data.get('name').trim();
+    const email = data.get('email').trim();
+    const courseId = data.get('courseId');
+    const phone = (data.get('phone') || '').trim();
+
+    if(name.length < 2){ alert('Please enter a valid name.'); return; }
+    if(!email.includes('@')){ alert('Please enter a valid email.'); return; }
+    if(!courseId){ alert('Please choose a course.'); return; }
+    if(phone && phone.length < 7){ alert('Please enter a valid phone number.'); return; }
+
+    // Simulate submission — in a production app you'd POST to an API
+    const msg = document.getElementById('formMsg');
+    msg.textContent = `Thanks ${name.split(' ')[0]}! You are registered for ${courseId}. (Demo)`;
+    msg.classList.remove('hidden');
+    form.reset();
+  });
+
+  // === Wire up controls ===
+  ['searchInput','categoryFilter','sortSelect','pageSize'].forEach(id => {
+    document.getElementById(id).addEventListener('input', ()=>{ state.page = 1; render(); });
+  });
+
+  // initialize
+  loadCourses();
+  </script>
+</body>
+</html>
+
+---
+
+/*
+Notes and code annotations (inside the files comments are included to explain key parts):
+- index.html contains the whole UI + client logic. It's annotated with comments on helpers, render flow, and form handling.
+- courses.json is your API-like data file (6 records as requested).
+- The app uses fetch() to get courses.json; GitHub Pages serves static files, so it acts like an API.
+- No build step required — everything runs in-browser.
+*/
